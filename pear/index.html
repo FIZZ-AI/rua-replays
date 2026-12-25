@@ -483,6 +483,7 @@
       const stage = document.getElementById('stage');
       const camLabels = document.getElementById('camLabels');
       stage.classList.toggle('cams-3', cams.length === 3);
+      stage.style.aspectRatio = ep.video_aspect || (cams.length === 3 ? '4 / 1' : '2 / 1');
       camLabels.className = `cam-labels cams-${cams.length}`;
       camLabels.innerHTML = cams.map(c => `<span class="cam-label">${esc(c.label)}</span>`).join('');
 
@@ -536,7 +537,7 @@
 
           <div class="input-box">
             <div class="input-head">
-              <span class="input-title">一、本轮完整输入（User Turn：状态 JSON + 提示语 + ${(t.images || []).length} 张 512×512 图像）</span>
+              <span class="input-title">一、本轮完整输入（User Turn：状态 JSON + 提示语 + ${(t.images || []).length} 张 ${esc(ep.image_size || '512×512')} 图像）</span>
               <span class="ctx-badge">${esc(ctxHint)}</span>
             </div>
             <div class="input-sublabel">1. 当前状态 JSON 原文（cm / rad）与轮次提示语</div>
@@ -545,7 +546,7 @@
             <div class="input-sublabel">2. 当轮多视角图像输入（点击图片可放大）</div>
             <div class="img-row">
               ${(t.images || []).map(im => `
-                <div class="thumb-wrap" data-src="${esc(im.url)}">
+                <div class="thumb-wrap" data-src="${esc(im.url)}" style="aspect-ratio:${esc(ep.thumb_aspect || '1 / 1')};">
                   <img src="${esc(im.url)}" loading="lazy" alt="${esc(im.name)}" />
                   <span class="thumb-tag">${esc(im.label)}</span>
                 </div>

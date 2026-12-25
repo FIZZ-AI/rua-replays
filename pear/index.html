@@ -56,6 +56,23 @@
     .btn:hover { border-color: var(--brand); color: var(--brand); }
     .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
     .btn.primary:hover { opacity: .92; color: #fff; }
+    .lang-switch {
+      display: inline-flex; align-items: center; background: #eef1f7;
+      border: 1px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; flex-shrink: 0;
+    }
+    .lang-btn {
+      border: none; background: transparent; color: var(--ink-2);
+      padding: 5px 10px; border-radius: 7px; cursor: pointer; font: 600 12.5px var(--sans);
+      transition: all .12s; white-space: nowrap;
+    }
+    .lang-btn:hover { color: var(--brand); }
+    .lang-btn.active { background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(24,32,50,.10); }
+    .zh-banner {
+      display: none; background: #fff9ec; border-bottom: 1px solid #f4deab;
+      color: #7c4d03; font-size: 12.5px; padding: 8px 16px; line-height: 1.5;
+    }
+    .zh-banner.show { display: block; }
+    .instr-orig { display: block; font-size: 11.5px; color: var(--muted); margin-top: 3px; font-weight: 400; }
 
     main { padding: 18px 0 36px; }
     .compare-bar {
@@ -265,6 +282,10 @@
       <span class="divider"></span>
       <span class="subtitle">仿真逐轮交互回放（完整输入 → 长 CoT 推理 → JSON 增量位姿）</span>
       <span class="spacer"></span>
+      <div class="lang-switch" data-lang-switch title="切换英文原文 / 中文辅助译文（模型真实收发均为英文）">
+        <button class="lang-btn active" data-lang="en">原文 EN</button>
+        <button class="lang-btn" data-lang="zh">中文辅助</button>
+      </div>
       <button class="btn" id="openSysBtnTop">查看 System Prompt（协议原文）</button>
       <div class="ep-tabs" id="epTabs"></div>
     </div>
@@ -338,6 +359,9 @@
             <button class="btn" id="collapseAllBtn">全部折叠</button>
           </div>
         </div>
+        <div class="zh-banner" id="zhBanner">
+          <strong>中文辅助模式</strong>：当前展示教学用中文译文（任务指令、System Prompt、轮次提示语与全部 &lt;think&gt; 思维链）；模型实际收发均为英文原文，所有 JSON 字段与坐标数值原样保留，随时可切回「原文 EN」对照。
+        </div>
         <div class="trace-list" id="traceList"></div>
       </aside>
     </div>
@@ -349,13 +373,17 @@
     <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="sysModalTitle">
       <div class="modal-head">
         <strong id="sysModalTitle">System Prompt 原文（PEAR 3.1 节无工具 JSON 协议）</strong>
-        <div style="display:flex;gap:8px;">
-          <button class="btn" id="copySysBtn">复制全文</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div class="lang-switch" data-lang-switch>
+            <button class="lang-btn active" data-lang="en">原文 EN</button>
+            <button class="lang-btn" data-lang="zh">中文辅助</button>
+          </div>
+          <button class="btn" id="copySysBtn">复制英文原文</button>
           <button class="btn primary" id="closeSysBtn">关闭</button>
         </div>
       </div>
       <div class="modal-body">
-        <div class="modal-note">
+        <div class="modal-note" id="sysModalNote">
           这是整条回合第 0 条 <code>system</code> 消息原文（对应论文第 3.1 节与附录 H）：包含通用协议规定（OBSERVATION / ACTION / EXECUTION / RESPONSE FORMAT）、当前机器人的 <code>ENVIRONMENT</code> 相机方向说明，以及本回合 <code>TASK</code> 指令。
         </div>
         <pre class="sys-pre" id="sysPrompt"></pre>
@@ -369,6 +397,85 @@
     const episodes = window.PEAR_EPISODES || [];
     let curEpIdx = 0;
     let curTurnIdx = 0;
+    let curLang = 'en';
+    let zhLoadPromise = null;
+
+    function loadZhTranslations() {
+      if (window.PEAR_TRANSLATIONS_ZH) return Promise.resolve(window.PEAR_TRANSLATIONS_ZH);
+      if (zhLoadPromise) return zhLoadPromise;
+      zhLoadPromise = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = './translations_zh.js?v=20261225';
+        sc.onload = () => window.PEAR_TRANSLATIONS_ZH ? resolve(window.PEAR_TRANSLATIONS_ZH) : reject(new Error('empty zh data'));
+        sc.onerror = () => { zhLoadPromise = null; reject(new Error('failed to load translations_zh.js')); };
+        document.head.appendChild(sc);
+      });
+      return zhLoadPromise;
+    }
+
+    function syncLangButtons(loading) {
+      document.querySelectorAll('[data-lang-switch] .lang-btn').forEach(btn => {
+        const isZh = btn.dataset.lang === 'zh';
+        btn.classList.toggle('active', btn.dataset.lang === curLang);
+        if (isZh) btn.textContent = loading ? '加载译文中…' : '中文辅助';
+      });
+    }
+
+    function applyLanguage() {
+      const ep = episodes[curEpIdx];
+      if (!ep) return;
+      const zhRoot = curLang === 'zh' ? (window.PEAR_TRANSLATIONS_ZH || null) : null;
+      const zhEp = zhRoot && zhRoot.episodes ? zhRoot.episodes[ep.id] : null;
+      const useZh = Boolean(zhEp);
+
+      syncLangButtons(false);
+      document.getElementById('zhBanner').classList.toggle('show', useZh);
+
+      const instrEl = document.getElementById('epInstruction');
+      if (useZh && zhEp.instruction) {
+        instrEl.innerHTML = `TASK（中文辅助）：${esc(zhEp.instruction)}<span class="instr-orig">英文原文：${esc(ep.instruction)}</span>`;
+      } else {
+        instrEl.textContent = `TASK: ${ep.instruction}`;
+      }
+
+      document.getElementById('sysPrompt').textContent = (useZh && zhEp.system_prompt) ? zhEp.system_prompt : ep.system_prompt;
+      document.getElementById('sysModalTitle').textContent = useZh
+        ? 'System Prompt 中文辅助译文（模型实际输入为英文原文）'
+        : 'System Prompt 原文（PEAR 3.1 节无工具 JSON 协议）';
+      document.getElementById('sysModalNote').innerHTML = useZh
+        ? '当前为 <strong>教学辅助中文译文</strong>（对应论文第 3.1 节与附录 H），所有 JSON 协议格式与字段名均保持原样；点击右上角可随时切回英文原文，复制按钮始终复制真实英文原文。'
+        : '这是整条回合第 0 条 <code>system</code> 消息原文（对应论文第 3.1 节与附录 H）：包含通用协议规定（OBSERVATION / ACTION / EXECUTION / RESPONSE FORMAT）、当前机器人的 <code>ENVIRONMENT</code> 相机方向说明，以及本回合 <code>TASK</code> 指令。';
+
+      const remText = (useZh && zhRoot.reminder) ? zhRoot.reminder : REMINDER_TEXT;
+      document.querySelectorAll('#traceList .reminder-line').forEach(el => { el.textContent = remText; });
+
+      ep.turns.forEach((t, i) => {
+        const box = document.getElementById(`think-${i}`);
+        if (!box) return;
+        const zhThink = useZh && zhEp.turns ? zhEp.turns[String(t.turn)] : null;
+        box.textContent = zhThink || t.reasoning;
+      });
+    }
+
+    async function setLanguage(lang) {
+      if (lang === curLang) return;
+      if (lang === 'zh' && !window.PEAR_TRANSLATIONS_ZH) {
+        syncLangButtons(true);
+        try {
+          await loadZhTranslations();
+        } catch (err) {
+          syncLangButtons(false);
+          alert('中文译文包加载失败，请刷新重试。');
+          return;
+        }
+      }
+      curLang = lang;
+      applyLanguage();
+    }
+
+    document.querySelectorAll('[data-lang-switch] .lang-btn').forEach(btn => {
+      btn.onclick = () => setLanguage(btn.dataset.lang);
+    });
 
     const video = document.getElementById('video');
     const playBtn = document.getElementById('playBtn');
@@ -411,9 +518,10 @@
     document.getElementById('copySysBtn').onclick = async () => {
       const btn = document.getElementById('copySysBtn');
       try {
-        await navigator.clipboard.writeText(document.getElementById('sysPrompt').textContent);
-        btn.textContent = '已复制';
-        setTimeout(() => btn.textContent = '复制全文', 1500);
+        const ep = episodes[curEpIdx];
+        await navigator.clipboard.writeText(ep ? ep.system_prompt : document.getElementById('sysPrompt').textContent);
+        btn.textContent = '已复制原文';
+        setTimeout(() => btn.textContent = '复制英文原文', 1500);
       } catch {
         btn.textContent = '请手动选中复制';
       }
@@ -493,6 +601,7 @@
 
       renderTimeline(ep);
       renderTrace(ep);
+      applyLanguage();
       highlightTurn(0, false);
     }
 

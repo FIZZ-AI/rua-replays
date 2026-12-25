@@ -31,7 +31,7 @@
       border-bottom: 1px solid var(--line);
     }
     .wrap { max-width: 1440px; margin: 0 auto; padding: 0 20px; }
-    .head { display: flex; align-items: center; gap: 12px; height: 58px; flex-wrap: wrap; }
+    .head { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 0; flex-wrap: wrap; }
     .logo {
       width: 32px; height: 32px; border-radius: 9px; background: var(--brand); color: #fff;
       display: grid; place-items: center; font-weight: 700; font-size: 15px; flex-shrink: 0;
@@ -51,9 +51,11 @@
     .btn {
       border: 1px solid var(--line); background: #fff; color: var(--ink);
       padding: 6px 11px; border-radius: 8px; cursor: pointer; font: 500 13px var(--sans);
+      transition: all .12s;
     }
     .btn:hover { border-color: var(--brand); color: var(--brand); }
     .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.primary:hover { opacity: .92; color: #fff; }
 
     main { padding: 18px 0 36px; }
     .compare-bar {
@@ -89,13 +91,13 @@
     .stats-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 
     .layout {
-      display: grid; grid-template-columns: minmax(460px, 1.05fr) minmax(420px, 1fr);
+      display: grid; grid-template-columns: minmax(460px, 1.02fr) minmax(440px, 1fr);
       gap: 16px; align-items: start;
     }
     @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
 
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-    .sticky-left { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 14px; }
+    .sticky-left { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 12px; }
     @media (max-width: 1080px) { .sticky-left { position: static; } }
 
     .stage { position: relative; background: #0f1420; aspect-ratio: 2 / 1; width: 100%; overflow: hidden; }
@@ -120,7 +122,7 @@
     select { border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; font: 500 12.5px var(--mono); background: #fff; }
 
     .timeline-wrap { padding: 12px 14px 14px; }
-    .tl-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .tl-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
     .timeline { display: flex; gap: 4px; flex-wrap: wrap; }
     .tl-chip {
       border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; cursor: pointer;
@@ -136,13 +138,12 @@
     .tl-chip.done.active { background: var(--ok); border-color: var(--ok); color: #fff; }
     .tl-sub { font-size: 10.5px; color: var(--muted); font-weight: 500; }
 
-    details.sys-box { padding: 12px 14px; }
-    details.sys-box summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--ink); }
-    pre.sys-pre {
-      margin: 10px 0 0; padding: 12px; border-radius: 9px; background: #f6f8fc;
-      border: 1px solid var(--line); font: 12px/1.55 var(--mono); white-space: pre-wrap;
-      max-height: 300px; overflow: auto; color: #243047;
+    .sys-banner {
+      padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: #f8faff;
     }
+    .sys-banner-text { font-size: 12.5px; color: var(--ink-2); }
+    .sys-banner-text strong { color: var(--ink); }
 
     .trace-header {
       padding: 12px 16px; border-bottom: 1px solid var(--line);
@@ -161,19 +162,44 @@
       background: #f3f6ff; border-left: 3px solid var(--brand); padding: 6px 10px;
       border-radius: 0 7px 7px 0; font-size: 12.5px; color: #1f3366; margin-bottom: 10px;
     }
-    .obs-grid { display: grid; grid-template-columns: 112px 112px 1fr; gap: 10px; align-items: start; margin-bottom: 10px; }
-    @media (max-width: 640px) { .obs-grid { grid-template-columns: 1fr 1fr; } }
-    .thumb-wrap { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); cursor: zoom-in; }
+
+    /* Unified Observation / User Input container */
+    .input-box {
+      background: #f7f9fd; border: 1px solid #dfe6f5; border-radius: 10px;
+      padding: 10px 11px; margin-bottom: 10px;
+    }
+    .input-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-wrap: wrap; margin-bottom: 8px;
+    }
+    .input-title { font-size: 12px; font-weight: 700; color: #1f3568; }
+    .ctx-badge {
+      font: 500 11px var(--mono); color: var(--muted); background: #fff;
+      border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px;
+    }
+    .input-sublabel {
+      font-size: 11px; font-weight: 700; color: var(--muted); margin: 6px 0 4px;
+    }
+    .input-sublabel:first-of-type { margin-top: 0; }
+    .json-raw {
+      background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
+      font: 11.5px/1.5 var(--mono); color: #243047; margin: 0; white-space: pre-wrap; word-break: break-all;
+    }
+    .reminder-line {
+      margin-top: 5px; font: 11.5px/1.45 var(--mono); color: #4f5f7a;
+      background: #eef2fa; border-radius: 6px; padding: 5px 8px;
+    }
+    .img-row {
+      display: grid; grid-template-columns: repeat(2, minmax(120px, 165px)); gap: 10px;
+    }
+    .thumb-wrap { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); cursor: zoom-in; background: #111; }
     .thumb-wrap img { width: 100%; display: block; aspect-ratio: 1 / 1; object-fit: cover; }
     .thumb-tag {
-      position: absolute; bottom: 3px; left: 3px; background: rgba(15,20,32,.72); color: #fff;
-      font-size: 10px; padding: 1px 5px; border-radius: 4px;
+      position: absolute; bottom: 4px; left: 4px; background: rgba(15,20,32,.78); color: #fff;
+      font: 600 10.5px var(--mono); padding: 2px 6px; border-radius: 4px;
     }
-    .sec-label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
-    .kv-box {
-      background: #f7f9fc; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
-      font: 11.5px/1.55 var(--mono); color: #243047; word-break: break-word;
-    }
+
+    .sec-label { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .02em; margin-bottom: 4px; }
     .think-box {
       background: #faf9f5; border: 1px solid #ece7d9; border-radius: 9px; padding: 9px 11px; margin-bottom: 10px;
     }
@@ -194,12 +220,37 @@
     .nz { color: #ffd166; font-weight: 700; }
     .key { color: #8ecae6; }
 
+    /* Modals */
     .lightbox {
       position: fixed; inset: 0; background: rgba(10,14,24,.84); z-index: 100;
       display: none; place-items: center; padding: 24px; cursor: zoom-out;
     }
     .lightbox.open { display: grid; }
     .lightbox img { max-width: min(92vw, 720px); max-height: 88vh; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(10,14,24,.58); z-index: 110;
+      display: none; place-items: center; padding: 20px; backdrop-filter: blur(3px);
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal-panel {
+      width: min(760px, 95vw); max-height: 86vh; background: #fff; border-radius: 14px;
+      border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(10,18,36,.32);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head {
+      padding: 14px 18px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-body { padding: 16px 18px; overflow-y: auto; }
+    .modal-note {
+      font-size: 12.5px; color: var(--ink-2); background: var(--brand-soft);
+      padding: 8px 11px; border-radius: 8px; margin-bottom: 12px;
+    }
+    .sys-pre {
+      margin: 0; padding: 13px 14px; border-radius: 10px; background: #f6f8fc;
+      border: 1px solid var(--line); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; color: #1f2b42;
+    }
   </style>
 </head>
 <body>
@@ -208,8 +259,9 @@
       <div class="logo">P</div>
       <span class="brand">PEAR</span>
       <span class="divider"></span>
-      <span class="subtitle">仿真逐轮交互回放（观察 → 长 CoT 推理 → JSON 增量位姿）</span>
+      <span class="subtitle">仿真逐轮交互回放（完整输入 → 长 CoT 推理 → JSON 增量位姿）</span>
       <span class="spacer"></span>
+      <button class="btn" id="openSysBtnTop">查看 System Prompt（协议原文）</button>
       <div class="ep-tabs" id="epTabs"></div>
     </div>
   </header>
@@ -224,7 +276,7 @@
         <div class="stats-row" id="epStats"></div>
       </div>
       <div style="font-size:12px;color:var(--muted);line-height:1.7;">
-        <div>快捷键：<code>Space</code> 播放/暂停 · <code>← / →</code> 上下轮</div>
+        <div>快捷键：<code>Space</code> 播放/暂停 · <code>← / →</code> 上下轮 · <code>Esc</code> 关闭弹窗</div>
         <div>点击任意轮次卡片或时间轴，视频与 Trace 双向同步</div>
       </div>
     </section>
@@ -263,10 +315,12 @@
         </section>
 
         <section class="card">
-          <details class="sys-box">
-            <summary>查看本回合完整 System Prompt（PEAR 3.1 节无工具 JSON 协议原文）</summary>
-            <pre class="sys-pre" id="sysPrompt"></pre>
-          </details>
+          <div class="sys-banner">
+            <div class="sys-banner-text">
+              <strong>回合开局 System Prompt（协议与环境描述）</strong>：定义具名部件、JSON 增量格式与相机方向，整个回合固定置顶在对话最前面。
+            </div>
+            <button class="btn primary" id="openSysBtnLeft" style="flex-shrink:0;">弹窗查看原文</button>
+          </div>
         </section>
       </div>
 
@@ -288,8 +342,27 @@
 
   <div class="lightbox" id="lightbox"><img id="lightboxImg" alt="放大预览" /></div>
 
+  <div class="modal-backdrop" id="sysModal">
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="sysModalTitle">
+      <div class="modal-head">
+        <strong id="sysModalTitle">System Prompt 原文（PEAR 3.1 节无工具 JSON 协议）</strong>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="copySysBtn">复制全文</button>
+          <button class="btn primary" id="closeSysBtn">关闭</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-note">
+          这是整条回合第 0 条 <code>system</code> 消息原文（对应论文第 3.1 节与附录 H）：包含通用协议规定（OBSERVATION / ACTION / EXECUTION / RESPONSE FORMAT）、当前机器人的 <code>ENVIRONMENT</code> 相机方向说明，以及本回合 <code>TASK</code> 指令。
+        </div>
+        <pre class="sys-pre" id="sysPrompt"></pre>
+      </div>
+    </div>
+  </div>
+
   <script src="./episodes_data.js"></script>
   <script>
+    const REMINDER_TEXT = 'The current camera frames follow. End your response with one json block containing the next action.';
     const episodes = window.PEAR_EPISODES || [];
     let curEpIdx = 0;
     let curTurnIdx = 0;
@@ -304,6 +377,7 @@
     const turnOverlay = document.getElementById('turnOverlay');
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightboxImg');
+    const sysModal = document.getElementById('sysModal');
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -324,13 +398,23 @@
       return lines.join('\n');
     }
 
-    function formatStateText(state) {
-      if (!state) return '';
-      return Object.entries(state).map(([p, qs]) => {
-        const kv = Object.entries(qs).map(([k, v]) => `${k}=${v}`).join('  ');
-        return `${p}: ${kv}`;
-      }).join('\n');
-    }
+    function openSysModal() { sysModal.classList.add('open'); }
+    function closeSysModal() { sysModal.classList.remove('open'); }
+
+    document.getElementById('openSysBtnTop').onclick = openSysModal;
+    document.getElementById('openSysBtnLeft').onclick = openSysModal;
+    document.getElementById('closeSysBtn').onclick = closeSysModal;
+    sysModal.onclick = (e) => { if (e.target === sysModal) closeSysModal(); };
+    document.getElementById('copySysBtn').onclick = async () => {
+      const btn = document.getElementById('copySysBtn');
+      try {
+        await navigator.clipboard.writeText(document.getElementById('sysPrompt').textContent);
+        btn.textContent = '已复制';
+        setTimeout(() => btn.textContent = '复制全文', 1500);
+      } catch {
+        btn.textContent = '请手动选中复制';
+      }
+    };
 
     function renderCompareBar() {
       const bar = document.getElementById('compareBar');
@@ -417,6 +501,9 @@
       list.innerHTML = '';
       ep.turns.forEach((t, i) => {
         const outCls = t.outcome === 'done' ? 'ok' : (t.outcome === 'stopped' ? 'warn' : 'info');
+        const ctxHint = t.turn === 1
+          ? `System Prompt + 本轮输入（累计 ${t.prompt_tokens.toLocaleString()} tok）`
+          : `含 System Prompt + 前 ${t.turn - 1} 轮全部图文与思考历史（累计 ${t.prompt_tokens.toLocaleString()} tok）`;
         const el = document.createElement('article');
         el.className = 'turn-card';
         el.id = `turn-card-${i}`;
@@ -433,29 +520,38 @@
             <span style="font:11.5px var(--mono);color:var(--muted);margin-left:auto;">视频 ${t.t_start.toFixed(1)}s → ${t.t_end.toFixed(1)}s</span>
           </div>
           ${t.note ? `<div class="turn-note"><strong>本轮看点：</strong>${esc(t.note)}</div>` : ''}
-          <div class="obs-grid">
-            <div class="thumb-wrap" data-src="${esc(t.agentview_url)}">
-              <img src="${esc(t.agentview_url)}" loading="lazy" alt="agentview" />
-              <span class="thumb-tag">agentview</span>
+
+          <div class="input-box">
+            <div class="input-head">
+              <span class="input-title">一、本轮完整输入（User Turn：状态 JSON + 提示语 + 2 张 512×512 图像）</span>
+              <span class="ctx-badge">${esc(ctxHint)}</span>
             </div>
-            <div class="thumb-wrap" data-src="${esc(t.wrist_url)}">
-              <img src="${esc(t.wrist_url)}" loading="lazy" alt="wrist" />
-              <span class="thumb-tag">wrist</span>
-            </div>
-            <div>
-              <div class="sec-label">输入状态 JSON（cm / rad）</div>
-              <pre class="kv-box" style="margin:0;white-space:pre-wrap;">${esc(formatStateText(t.state))}</pre>
+            <div class="input-sublabel">1. 当前状态 JSON 原文（cm / rad）与轮次提示语</div>
+            <pre class="json-raw">${esc(JSON.stringify(t.state))}</pre>
+            <div class="reminder-line">${esc(REMINDER_TEXT)}</div>
+            <div class="input-sublabel">2. 当轮双视角图像输入（点击图片可放大）</div>
+            <div class="img-row">
+              <div class="thumb-wrap" data-src="${esc(t.agentview_url)}">
+                <img src="${esc(t.agentview_url)}" loading="lazy" alt="agentview" />
+                <span class="thumb-tag">[agentview] 外部视角</span>
+              </div>
+              <div class="thumb-wrap" data-src="${esc(t.wrist_url)}">
+                <img src="${esc(t.wrist_url)}" loading="lazy" alt="wrist" />
+                <span class="thumb-tag">[wrist] 腕部视角</span>
+              </div>
             </div>
           </div>
+
           <div class="think-box">
             <div class="think-head">
-              <span class="sec-label" style="margin:0;">思维链推理（&lt;think&gt; · ${t.completion_tokens.toLocaleString()} tok）</span>
+              <span class="sec-label" style="margin:0;">二、模型思维链推理（&lt;think&gt; · ${t.completion_tokens.toLocaleString()} tok）</span>
               <button class="toggle-think" data-idx="${i}">展开完整思考</button>
             </div>
             <pre class="think-text" id="think-${i}">${esc(t.reasoning)}</pre>
           </div>
+
           <div>
-            <div class="sec-label">输出动作 JSON（变化量 Delta，高亮为非零轴）</div>
+            <div class="sec-label">三、模型输出动作 JSON（变化量 Delta，高亮为非零轴）</div>
             <pre class="act-box" style="margin:0;">${formatActionHTML(t.action)}</pre>
           </div>
         `;
@@ -532,10 +628,11 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.code === 'Escape') { lightbox.classList.remove('open'); closeSysModal(); return; }
+      if (sysModal.classList.contains('open')) return;
       if (e.code === 'Space') { e.preventDefault(); playBtn.click(); }
       else if (e.code === 'ArrowLeft') { e.preventDefault(); prevBtn.click(); }
       else if (e.code === 'ArrowRight') { e.preventDefault(); nextBtn.click(); }
-      else if (e.code === 'Escape') { lightbox.classList.remove('open'); }
     });
 
     if (episodes.length) selectEpisode(0);

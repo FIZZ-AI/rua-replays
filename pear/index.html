@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PEAR · 仿真逐轮交互回放</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --ink: #182032;
+      --ink-2: #4b5565;
+      --muted: #6f7c91;
+      --line: #e4e8f1;
+      --brand: #2f5cf0;
+      --brand-soft: #edf2ff;
+      --ok: #138a4b;
+      --ok-soft: #e7f7ee;
+      --warn: #c46a06;
+      --warn-soft: #fff3e0;
+      --bad: #c9302c;
+      --bad-soft: #fdecec;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 14px/1.6 var(--sans); }
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(255,255,255,.94); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 0 20px; }
+    .head { display: flex; align-items: center; gap: 12px; height: 58px; flex-wrap: wrap; }
+    .logo {
+      width: 32px; height: 32px; border-radius: 9px; background: var(--brand); color: #fff;
+      display: grid; place-items: center; font-weight: 700; font-size: 15px; flex-shrink: 0;
+    }
+    .brand { font-size: 16px; font-weight: 700; }
+    .divider { width: 1px; height: 18px; background: var(--line); }
+    .subtitle { color: var(--ink-2); font-weight: 500; }
+    .spacer { flex: 1; }
+    .ep-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ep-tab {
+      border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+      padding: 6px 12px; border-radius: 9px; cursor: pointer; font: 500 13px var(--sans);
+      transition: all .15s;
+    }
+    .ep-tab:hover { border-color: var(--brand); color: var(--brand); }
+    .ep-tab.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn {
+      border: 1px solid var(--line); background: #fff; color: var(--ink);
+      padding: 6px 11px; border-radius: 8px; cursor: pointer; font: 500 13px var(--sans);
+    }
+    .btn:hover { border-color: var(--brand); color: var(--brand); }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+    main { padding: 18px 0 36px; }
+    .compare-bar {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 14px 18px; margin-bottom: 16px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;
+    }
+    .cmp-card {
+      border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer;
+      transition: all .15s; background: #fafbfe;
+    }
+    .cmp-card.active { border-color: var(--brand); background: var(--brand-soft); }
+    .cmp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .cmp-title { font-weight: 700; font-size: 13.5px; }
+    .cmp-metrics { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); font-family: var(--mono); }
+    .cmp-summary { font-size: 12.5px; color: var(--ink-2); margin-top: 6px; line-height: 1.5; }
+
+    .intro-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 14px 18px; margin-bottom: 16px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .intro-title { font-size: 18px; font-weight: 700; margin: 0 0 6px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .instruction { font-family: var(--mono); font-size: 13px; background: #f3f5fa; padding: 6px 10px; border-radius: 8px; color: #1d2c4d; display: inline-block; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; font-family: var(--mono);
+    }
+    .pill.ok { background: var(--ok-soft); color: var(--ok); }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); }
+    .pill.bad { background: var(--bad-soft); color: var(--bad); }
+    .pill.info { background: var(--brand-soft); color: var(--brand); }
+    .stats-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+    .layout {
+      display: grid; grid-template-columns: minmax(460px, 1.05fr) minmax(420px, 1fr);
+      gap: 16px; align-items: start;
+    }
+    @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    .sticky-left { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 14px; }
+    @media (max-width: 1080px) { .sticky-left { position: static; } }
+
+    .stage { position: relative; background: #0f1420; aspect-ratio: 2 / 1; width: 100%; overflow: hidden; }
+    .stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
+    .cam-label {
+      position: absolute; top: 10px; padding: 3px 9px; border-radius: 6px;
+      background: rgba(15,20,32,.72); color: #fff; font-size: 12px; font-weight: 600;
+      backdrop-filter: blur(4px); pointer-events: none;
+    }
+    .cam-label.left { left: 10px; }
+    .cam-label.right { left: calc(50% + 10px); }
+    .turn-overlay {
+      position: absolute; bottom: 10px; right: 10px; padding: 4px 10px; border-radius: 7px;
+      background: rgba(15,20,32,.78); color: #fff; font: 600 12px var(--mono);
+    }
+
+    .controls {
+      display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+      border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); flex-wrap: wrap;
+    }
+    .clock { font: 600 12.5px var(--mono); color: var(--ink-2); }
+    select { border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; font: 500 12.5px var(--mono); background: #fff; }
+
+    .timeline-wrap { padding: 12px 14px 14px; }
+    .tl-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .timeline { display: flex; gap: 4px; flex-wrap: wrap; }
+    .tl-chip {
+      border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; cursor: pointer;
+      background: #fafbfe; font: 600 11.5px var(--mono); color: var(--ink-2);
+      display: flex; flex-direction: column; align-items: center; min-width: 56px; transition: all .12s;
+    }
+    .tl-chip:hover { border-color: var(--brand); transform: translateY(-1px); }
+    .tl-chip.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .tl-chip.active .tl-sub { color: rgba(255,255,255,.88); }
+    .tl-chip.stopped { border-color: #f3c17a; background: #fffaf0; }
+    .tl-chip.stopped.active { background: var(--warn); border-color: var(--warn); color: #fff; }
+    .tl-chip.done { border-color: #8fd3ae; background: #f2fbf6; }
+    .tl-chip.done.active { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .tl-sub { font-size: 10.5px; color: var(--muted); font-weight: 500; }
+
+    details.sys-box { padding: 12px 14px; }
+    details.sys-box summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--ink); }
+    pre.sys-pre {
+      margin: 10px 0 0; padding: 12px; border-radius: 9px; background: #f6f8fc;
+      border: 1px solid var(--line); font: 12px/1.55 var(--mono); white-space: pre-wrap;
+      max-height: 300px; overflow: auto; color: #243047;
+    }
+
+    .trace-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      position: sticky; top: 0; background: #fff; z-index: 5;
+    }
+    .trace-list { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .turn-card {
+      border: 1.5px solid var(--line); border-radius: 12px; padding: 13px 14px;
+      background: #fff; transition: border-color .15s, box-shadow .15s; cursor: pointer;
+    }
+    .turn-card.active { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(47,92,240,.10); }
+    .turn-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .turn-num { font: 700 14px var(--mono); color: var(--brand); }
+    .turn-note {
+      background: #f3f6ff; border-left: 3px solid var(--brand); padding: 6px 10px;
+      border-radius: 0 7px 7px 0; font-size: 12.5px; color: #1f3366; margin-bottom: 10px;
+    }
+    .obs-grid { display: grid; grid-template-columns: 112px 112px 1fr; gap: 10px; align-items: start; margin-bottom: 10px; }
+    @media (max-width: 640px) { .obs-grid { grid-template-columns: 1fr 1fr; } }
+    .thumb-wrap { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); cursor: zoom-in; }
+    .thumb-wrap img { width: 100%; display: block; aspect-ratio: 1 / 1; object-fit: cover; }
+    .thumb-tag {
+      position: absolute; bottom: 3px; left: 3px; background: rgba(15,20,32,.72); color: #fff;
+      font-size: 10px; padding: 1px 5px; border-radius: 4px;
+    }
+    .sec-label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+    .kv-box {
+      background: #f7f9fc; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
+      font: 11.5px/1.55 var(--mono); color: #243047; word-break: break-word;
+    }
+    .think-box {
+      background: #faf9f5; border: 1px solid #ece7d9; border-radius: 9px; padding: 9px 11px; margin-bottom: 10px;
+    }
+    .think-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    .think-text {
+      font: 12.5px/1.6 var(--sans); color: #2d3442; white-space: pre-wrap; margin: 0;
+      max-height: 82px; overflow: hidden; position: relative;
+    }
+    .think-text.expanded { max-height: none; }
+    .toggle-think {
+      border: none; background: none; color: var(--brand); cursor: pointer;
+      font: 600 12px var(--sans); padding: 2px 4px;
+    }
+    .act-box {
+      background: #141b2d; color: #e6edf7; border-radius: 9px; padding: 9px 11px;
+      font: 12px/1.55 var(--mono); overflow-x: auto;
+    }
+    .nz { color: #ffd166; font-weight: 700; }
+    .key { color: #8ecae6; }
+
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(10,14,24,.84); z-index: 100;
+      display: none; place-items: center; padding: 24px; cursor: zoom-out;
+    }
+    .lightbox.open { display: grid; }
+    .lightbox img { max-width: min(92vw, 720px); max-height: 88vh; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap head">
+      <div class="logo">P</div>
+      <span class="brand">PEAR</span>
+      <span class="divider"></span>
+      <span class="subtitle">仿真逐轮交互回放（观察 → 长 CoT 推理 → JSON 增量位姿）</span>
+      <span class="spacer"></span>
+      <div class="ep-tabs" id="epTabs"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="compare-bar" id="compareBar"></section>
+
+    <section class="intro-card">
+      <div>
+        <h1 class="intro-title" id="epTitle"></h1>
+        <div class="instruction" id="epInstruction"></div>
+        <div class="stats-row" id="epStats"></div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.7;">
+        <div>快捷键：<code>Space</code> 播放/暂停 · <code>← / →</code> 上下轮</div>
+        <div>点击任意轮次卡片或时间轴，视频与 Trace 双向同步</div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <div class="sticky-left">
+        <section class="card">
+          <div class="stage">
+            <video id="video" playsinline preload="auto" muted></video>
+            <span class="cam-label left">外部视角 (agentview)</span>
+            <span class="cam-label right">腕部视角 (wrist)</span>
+            <span class="turn-overlay" id="turnOverlay">Turn 1</span>
+          </div>
+          <div class="controls">
+            <button class="btn primary" id="playBtn">播放</button>
+            <button class="btn" id="prevBtn">← 上一轮</button>
+            <button class="btn" id="nextBtn">下一轮 →</button>
+            <button class="btn" id="restartBtn">重播</button>
+            <span class="clock" id="clock">0.0s / 0.0s</span>
+            <span class="spacer"></span>
+            <label style="font-size:12px;color:var(--muted);">倍速</label>
+            <select id="speedSel">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </div>
+          <div class="timeline-wrap">
+            <div class="tl-head">
+              <span>轮次时间轴（蓝=reached · 橙=stopped 遇阻停滞 · 绿=done 完成）</span>
+              <span id="tlMeta"></span>
+            </div>
+            <div class="timeline" id="timeline"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <details class="sys-box">
+            <summary>查看本回合完整 System Prompt（PEAR 3.1 节无工具 JSON 协议原文）</summary>
+            <pre class="sys-pre" id="sysPrompt"></pre>
+          </details>
+        </section>
+      </div>
+
+      <aside class="card">
+        <div class="trace-header">
+          <div>
+            <strong>逐轮交互 Trace</strong>
+            <span style="font-size:12px;color:var(--muted);margin-left:8px;" id="traceCount"></span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn" id="expandAllBtn">全部展开思考</button>
+            <button class="btn" id="collapseAllBtn">全部折叠</button>
+          </div>
+        </div>
+        <div class="trace-list" id="traceList"></div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="lightbox" id="lightbox"><img id="lightboxImg" alt="放大预览" /></div>
+
+  <script src="./episodes_data.js"></script>
+  <script>
+    const episodes = window.PEAR_EPISODES || [];
+    let curEpIdx = 0;
+    let curTurnIdx = 0;
+
+    const video = document.getElementById('video');
+    const playBtn = document.getElementById('playBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const speedSel = document.getElementById('speedSel');
+    const clock = document.getElementById('clock');
+    const turnOverlay = document.getElementById('turnOverlay');
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    }
+
+    function formatActionHTML(action) {
+      if (!action) return '<span style="color:#ff8a80">解析失败</span>';
+      const lines = ['{'];
+      const parts = Object.entries(action);
+      parts.forEach(([part, qs], pi) => {
+        const items = Object.entries(qs).map(([k, v]) => {
+          const valStr = typeof v === 'number' && v !== 0 ? `<span class="nz">${v}</span>` : `${v}`;
+          return `<span class="key">"${esc(k)}"</span>: ${valStr}`;
+        });
+        lines.push(`  <span class="key">"${esc(part)}"</span>: { ${items.join(', ')} }${pi < parts.length - 1 ? ',' : ''}`);
+      });
+      lines.push('}');
+      return lines.join('\n');
+    }
+
+    function formatStateText(state) {
+      if (!state) return '';
+      return Object.entries(state).map(([p, qs]) => {
+        const kv = Object.entries(qs).map(([k, v]) => `${k}=${v}`).join('  ');
+        return `${p}: ${kv}`;
+      }).join('\n');
+    }
+
+    function renderCompareBar() {
+      const bar = document.getElementById('compareBar');
+      const tabs = document.getElementById('epTabs');
+      bar.innerHTML = '';
+      tabs.innerHTML = '';
+      episodes.forEach((ep, idx) => {
+        const tab = document.createElement('button');
+        tab.className = 'ep-tab' + (idx === curEpIdx ? ' active' : '');
+        tab.textContent = `${ep.tag} (${ep.num_turns}轮)`;
+        tab.onclick = () => selectEpisode(idx);
+        tabs.appendChild(tab);
+
+        const card = document.createElement('div');
+        card.className = 'cmp-card' + (idx === curEpIdx ? ' active' : '');
+        card.onclick = () => selectEpisode(idx);
+        card.innerHTML = `
+          <div class="cmp-top">
+            <span class="cmp-title">${esc(ep.title)}</span>
+            <span class="pill ${ep.success ? 'ok' : 'bad'}">${ep.success ? 'SUCCESS' : 'FAIL'}</span>
+          </div>
+          <div class="cmp-metrics">
+            <span>轮数:${ep.num_turns}</span>
+            <span>物理步:${ep.total_native_steps}</span>
+            <span>停滞:${ep.stopped_count}次</span>
+            <span>总推理:${ep.total_infer_s}s</span>
+            <span>均轮:${ep.avg_turn_infer_s}s</span>
+            <span>总思考:${ep.total_completion_tokens.toLocaleString()}tok</span>
+          </div>
+          <div class="cmp-summary">${esc(ep.summary)}</div>
+        `;
+        bar.appendChild(card);
+      });
+    }
+
+    function selectEpisode(idx) {
+      curEpIdx = idx;
+      curTurnIdx = 0;
+      const ep = episodes[idx];
+      renderCompareBar();
+
+      document.getElementById('epTitle').innerHTML = `
+        ${esc(ep.title)}
+        <span class="pill ${ep.success ? 'ok' : 'bad'}">${ep.success ? '任务成功' : '任务失败'}</span>
+        <span class="pill info">${esc(ep.model)} · effort=${esc(ep.effort)}</span>
+      `;
+      document.getElementById('epInstruction').textContent = `TASK: ${ep.instruction}`;
+      document.getElementById('epStats').innerHTML = `
+        <span class="pill info">总轮数 ${ep.num_turns}</span>
+        <span class="pill info">总推理耗时 ${ep.total_infer_s}s（均 ${ep.avg_turn_infer_s}s/轮）</span>
+        <span class="pill info">总生成 ${ep.total_completion_tokens.toLocaleString()} tok</span>
+        <span class="pill ${ep.stopped_count >= 4 ? 'warn' : 'info'}">遇阻停滞 ${ep.stopped_count} 次</span>
+        <span class="pill info">底层物理步 ${ep.total_native_steps} 步</span>
+      `;
+      document.getElementById('sysPrompt').textContent = ep.system_prompt;
+      document.getElementById('tlMeta').textContent = `仿真视频 ${ep.video_duration_s}s · 推理总耗时 ${ep.total_infer_s}s`;
+      document.getElementById('traceCount').textContent = `共 ${ep.num_turns} 轮`;
+
+      video.src = ep.video_url;
+      video.playbackRate = parseFloat(speedSel.value);
+      playBtn.textContent = '播放';
+
+      renderTimeline(ep);
+      renderTrace(ep);
+      highlightTurn(0, false);
+    }
+
+    function renderTimeline(ep) {
+      const tl = document.getElementById('timeline');
+      tl.innerHTML = '';
+      ep.turns.forEach((t, i) => {
+        const chip = document.createElement('button');
+        chip.className = `tl-chip ${t.outcome}`;
+        chip.id = `tl-${i}`;
+        chip.innerHTML = `<span>T${String(t.turn).padStart(2,'0')}</span><span class="tl-sub">${t.elapsed_s.toFixed(1)}s</span>`;
+        chip.title = `Turn ${t.turn}: ${t.elapsed_s}s, ${t.completion_tokens} tok, ${t.outcome}`;
+        chip.onclick = () => jumpToTurn(i, true);
+        tl.appendChild(chip);
+      });
+    }
+
+    function renderTrace(ep) {
+      const list = document.getElementById('traceList');
+      list.innerHTML = '';
+      ep.turns.forEach((t, i) => {
+        const outCls = t.outcome === 'done' ? 'ok' : (t.outcome === 'stopped' ? 'warn' : 'info');
+        const el = document.createElement('article');
+        el.className = 'turn-card';
+        el.id = `turn-card-${i}`;
+        el.onclick = (e) => {
+          if (e.target.closest('button') || e.target.closest('.thumb-wrap')) return;
+          jumpToTurn(i, false);
+        };
+        el.innerHTML = `
+          <div class="turn-top">
+            <span class="turn-num">Turn ${String(t.turn).padStart(2,'0')}</span>
+            <span class="pill ${outCls}">${esc(t.outcome)} (+${t.executed_steps} 步)</span>
+            <span class="pill ${t.elapsed_s >= 10 ? 'warn' : 'info'}">${t.elapsed_s.toFixed(2)}s</span>
+            <span class="pill info">${t.completion_tokens.toLocaleString()} tok (${t.tok_per_s} tok/s)</span>
+            <span style="font:11.5px var(--mono);color:var(--muted);margin-left:auto;">视频 ${t.t_start.toFixed(1)}s → ${t.t_end.toFixed(1)}s</span>
+          </div>
+          ${t.note ? `<div class="turn-note"><strong>本轮看点：</strong>${esc(t.note)}</div>` : ''}
+          <div class="obs-grid">
+            <div class="thumb-wrap" data-src="${esc(t.agentview_url)}">
+              <img src="${esc(t.agentview_url)}" loading="lazy" alt="agentview" />
+              <span class="thumb-tag">agentview</span>
+            </div>
+            <div class="thumb-wrap" data-src="${esc(t.wrist_url)}">
+              <img src="${esc(t.wrist_url)}" loading="lazy" alt="wrist" />
+              <span class="thumb-tag">wrist</span>
+            </div>
+            <div>
+              <div class="sec-label">输入状态 JSON（cm / rad）</div>
+              <pre class="kv-box" style="margin:0;white-space:pre-wrap;">${esc(formatStateText(t.state))}</pre>
+            </div>
+          </div>
+          <div class="think-box">
+            <div class="think-head">
+              <span class="sec-label" style="margin:0;">思维链推理（&lt;think&gt; · ${t.completion_tokens.toLocaleString()} tok）</span>
+              <button class="toggle-think" data-idx="${i}">展开完整思考</button>
+            </div>
+            <pre class="think-text" id="think-${i}">${esc(t.reasoning)}</pre>
+          </div>
+          <div>
+            <div class="sec-label">输出动作 JSON（变化量 Delta，高亮为非零轴）</div>
+            <pre class="act-box" style="margin:0;">${formatActionHTML(t.action)}</pre>
+          </div>
+        `;
+        list.appendChild(el);
+      });
+
+      list.querySelectorAll('.toggle-think').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const box = document.getElementById(`think-${btn.dataset.idx}`);
+          const exp = box.classList.toggle('expanded');
+          btn.textContent = exp ? '收起思考' : '展开完整思考';
+        };
+      });
+      list.querySelectorAll('.thumb-wrap').forEach(w => {
+        w.onclick = (e) => {
+          e.stopPropagation();
+          lightboxImg.src = w.dataset.src;
+          lightbox.classList.add('open');
+        };
+      });
+    }
+
+    function highlightTurn(i, scrollCard) {
+      curTurnIdx = i;
+      const ep = episodes[curEpIdx];
+      const t = ep.turns[i];
+      if (!t) return;
+      document.querySelectorAll('.tl-chip').forEach((c, idx) => c.classList.toggle('active', idx === i));
+      document.querySelectorAll('.turn-card').forEach((c, idx) => c.classList.toggle('active', idx === i));
+      turnOverlay.textContent = `Turn ${String(t.turn).padStart(2,'0')} / ${ep.num_turns} · ${t.elapsed_s.toFixed(1)}s · ${t.outcome}`;
+      if (scrollCard) {
+        const card = document.getElementById(`turn-card-${i}`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function jumpToTurn(i, scrollCard) {
+      const ep = episodes[curEpIdx];
+      i = Math.max(0, Math.min(ep.turns.length - 1, i));
+      highlightTurn(i, scrollCard);
+      const t = ep.turns[i];
+      if (Number.isFinite(t.t_start)) {
+        video.currentTime = t.t_start;
+      }
+    }
+
+    video.addEventListener('timeupdate', () => {
+      const ep = episodes[curEpIdx];
+      const now = video.currentTime || 0;
+      const dur = video.duration || ep.video_duration_s || 0;
+      clock.textContent = `${now.toFixed(1)}s / ${dur.toFixed(1)}s`;
+      const idx = ep.turns.findIndex((t, k) => now >= t.t_start && (now < t.t_end || k === ep.turns.length - 1));
+      if (idx !== -1 && idx !== curTurnIdx) highlightTurn(idx, false);
+    });
+    video.addEventListener('play', () => playBtn.textContent = '暂停');
+    video.addEventListener('pause', () => playBtn.textContent = '播放');
+
+    playBtn.onclick = () => video.paused ? video.play() : video.pause();
+    prevBtn.onclick = () => jumpToTurn(curTurnIdx - 1, true);
+    nextBtn.onclick = () => jumpToTurn(curTurnIdx + 1, true);
+    restartBtn.onclick = () => { video.currentTime = 0; highlightTurn(0, true); video.play(); };
+    speedSel.onchange = () => { video.playbackRate = parseFloat(speedSel.value); };
+
+    document.getElementById('expandAllBtn').onclick = () => {
+      document.querySelectorAll('.think-text').forEach(el => el.classList.add('expanded'));
+      document.querySelectorAll('.toggle-think').forEach(b => b.textContent = '收起思考');
+    };
+    document.getElementById('collapseAllBtn').onclick = () => {
+      document.querySelectorAll('.think-text').forEach(el => el.classList.remove('expanded'));
+      document.querySelectorAll('.toggle-think').forEach(b => b.textContent = '展开完整思考');
+    };
+    lightbox.onclick = () => lightbox.classList.remove('open');
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.code === 'Space') { e.preventDefault(); playBtn.click(); }
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); prevBtn.click(); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); nextBtn.click(); }
+      else if (e.code === 'Escape') { lightbox.classList.remove('open'); }
+    });
+
+    if (episodes.length) selectEpisode(0);
+  </script>
+</body>
+</html>

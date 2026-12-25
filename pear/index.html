@@ -101,14 +101,18 @@
     @media (max-width: 1080px) { .sticky-left { position: static; } }
 
     .stage { position: relative; background: #0f1420; aspect-ratio: 2 / 1; width: 100%; overflow: hidden; }
+    .stage.cams-3 { aspect-ratio: 3 / 1; }
     .stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
-    .cam-label {
-      position: absolute; top: 10px; padding: 3px 9px; border-radius: 6px;
-      background: rgba(15,20,32,.72); color: #fff; font-size: 12px; font-weight: 600;
-      backdrop-filter: blur(4px); pointer-events: none;
+    .cam-labels {
+      position: absolute; top: 10px; left: 0; right: 0; display: grid; pointer-events: none;
     }
-    .cam-label.left { left: 10px; }
-    .cam-label.right { left: calc(50% + 10px); }
+    .cam-labels.cams-2 { grid-template-columns: repeat(2, 1fr); }
+    .cam-labels.cams-3 { grid-template-columns: repeat(3, 1fr); }
+    .cam-label {
+      justify-self: start; margin-left: 10px; padding: 3px 9px; border-radius: 6px;
+      background: rgba(15,20,32,.72); color: #fff; font-size: 12px; font-weight: 600;
+      backdrop-filter: blur(4px);
+    }
     .turn-overlay {
       position: absolute; bottom: 10px; right: 10px; padding: 4px 10px; border-radius: 7px;
       background: rgba(15,20,32,.78); color: #fff; font: 600 12px var(--mono);
@@ -190,7 +194,7 @@
       background: #eef2fa; border-radius: 6px; padding: 5px 8px;
     }
     .img-row {
-      display: grid; grid-template-columns: repeat(2, minmax(120px, 165px)); gap: 10px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 165px)); gap: 10px;
     }
     .thumb-wrap { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); cursor: zoom-in; background: #111; }
     .thumb-wrap img { width: 100%; display: block; aspect-ratio: 1 / 1; object-fit: cover; }
@@ -284,10 +288,9 @@
     <div class="layout">
       <div class="sticky-left">
         <section class="card">
-          <div class="stage">
+          <div class="stage" id="stage">
             <video id="video" playsinline preload="auto" muted></video>
-            <span class="cam-label left">外部视角 (agentview)</span>
-            <span class="cam-label right">腕部视角 (wrist)</span>
+            <div class="cam-labels cams-2" id="camLabels"></div>
             <span class="turn-overlay" id="turnOverlay">Turn 1</span>
           </div>
           <div class="controls">
@@ -473,6 +476,16 @@
       document.getElementById('tlMeta').textContent = `仿真视频 ${ep.video_duration_s}s · 推理总耗时 ${ep.total_infer_s}s`;
       document.getElementById('traceCount').textContent = `共 ${ep.num_turns} 轮`;
 
+      const cams = ep.cameras || [
+        { key: 'agentview', label: '外部视角 (agentview)' },
+        { key: 'wrist', label: '腕部视角 (wrist)' },
+      ];
+      const stage = document.getElementById('stage');
+      const camLabels = document.getElementById('camLabels');
+      stage.classList.toggle('cams-3', cams.length === 3);
+      camLabels.className = `cam-labels cams-${cams.length}`;
+      camLabels.innerHTML = cams.map(c => `<span class="cam-label">${esc(c.label)}</span>`).join('');
+
       video.src = ep.video_url;
       video.playbackRate = parseFloat(speedSel.value);
       playBtn.textContent = '播放';
@@ -523,22 +536,20 @@
 
           <div class="input-box">
             <div class="input-head">
-              <span class="input-title">一、本轮完整输入（User Turn：状态 JSON + 提示语 + 2 张 512×512 图像）</span>
+              <span class="input-title">一、本轮完整输入（User Turn：状态 JSON + 提示语 + ${(t.images || []).length} 张 512×512 图像）</span>
               <span class="ctx-badge">${esc(ctxHint)}</span>
             </div>
             <div class="input-sublabel">1. 当前状态 JSON 原文（cm / rad）与轮次提示语</div>
             <pre class="json-raw">${esc(JSON.stringify(t.state))}</pre>
             <div class="reminder-line">${esc(REMINDER_TEXT)}</div>
-            <div class="input-sublabel">2. 当轮双视角图像输入（点击图片可放大）</div>
+            <div class="input-sublabel">2. 当轮多视角图像输入（点击图片可放大）</div>
             <div class="img-row">
-              <div class="thumb-wrap" data-src="${esc(t.agentview_url)}">
-                <img src="${esc(t.agentview_url)}" loading="lazy" alt="agentview" />
-                <span class="thumb-tag">[agentview] 外部视角</span>
-              </div>
-              <div class="thumb-wrap" data-src="${esc(t.wrist_url)}">
-                <img src="${esc(t.wrist_url)}" loading="lazy" alt="wrist" />
-                <span class="thumb-tag">[wrist] 腕部视角</span>
-              </div>
+              ${(t.images || []).map(im => `
+                <div class="thumb-wrap" data-src="${esc(im.url)}">
+                  <img src="${esc(im.url)}" loading="lazy" alt="${esc(im.name)}" />
+                  <span class="thumb-tag">${esc(im.label)}</span>
+                </div>
+              `).join('')}
             </div>
           </div>
 
